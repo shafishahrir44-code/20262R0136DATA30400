@@ -1,24 +1,10 @@
 import argparse
-import csv
 import os
-import re
 
 import bm25s
 import Stemmer
 
-from utils import DATA_DIR, OUT_DIR, load_json, recall_at_k, set_seed
-
-TOP_K = 10
-
-
-def clean(text):
-    text = re.sub(r"<[^>]+>", " ", text or "")
-    text = re.sub(r"\[\[VIDEOID:[^\]]*\]\]", " ", text)
-    return text
-
-
-def item_text(item):
-    return clean(" ".join(item.get(f) or "" for f in ("title", "store", "features", "description")))
+from utils import DATA_DIR, OUT_DIR, TOP_K, clean, item_text, load_json, recall_at_k, set_seed, write_submission
 
 
 def query_text(inst):
@@ -29,15 +15,6 @@ def retrieve(retriever, stemmer, ids, queries, k):
     tokens = bm25s.tokenize([query_text(q) for q in queries], stopwords="en", stemmer=stemmer)
     docs, _ = retriever.retrieve(tokens, k=k)
     return {q["query_id"]: [ids[d] for d in row] for q, row in zip(queries, docs)}
-
-
-def write_submission(preds, queries, path):
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, TOP_K + 1)])
-        for q in queries:
-            w.writerow([q["query_id"]] + preds[q["query_id"]])
 
 
 if __name__ == "__main__":

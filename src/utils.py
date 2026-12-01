@@ -1,11 +1,33 @@
+import csv
 import json
 import os
 import random
+import re
 
 import numpy as np
 
 DATA_DIR = os.environ.get("DATA_DIR", "data")
 OUT_DIR = os.environ.get("OUT_DIR", "outputs")
+TOP_K = 10
+
+
+def clean(text):
+    text = re.sub(r"<[^>]+>", " ", text or "")
+    text = re.sub(r"\[\[VIDEOID:[^\]]*\]\]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def item_text(item):
+    return clean(" ".join(item.get(f) or "" for f in ("title", "store", "features", "description")))
+
+
+def write_submission(preds, queries, path):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["query_id"] + [f"item_id_{i}" for i in range(1, TOP_K + 1)])
+        for q in queries:
+            w.writerow([q["query_id"]] + preds[q["query_id"]][:TOP_K])
 
 
 def set_seed(seed: int = 42) -> None:
