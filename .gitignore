@@ -19,3 +19,4 @@ __pycache__/
 
 # course materials (not for public repo)
 docs/
+*.zip
