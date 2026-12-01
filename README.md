@@ -34,7 +34,10 @@ Steps run by `run.sh`:
 | `src/train_reranker.py` | `checkpoints/reranker` |
 | `src/predict.py --final_w W` | `outputs/ft_dense.csv`, `outputs/rerank.csv`, `outputs/final_w*.csv`, `outputs/2024320364_final.csv` |
 
-Trained checkpoints: `<Google Drive link>` (place in `checkpoints/` and run only `python src/make_split.py && python src/predict.py --final_w W` from `run.sh`).
+Trained checkpoints: [checkpoints.zip](https://drive.google.com/file/d/1ESS17LszCcY-hTOtPADsPAdcpyeJJKbT/view?usp=sharing). To skip training, unzip it in the project root (creates `checkpoints/biencoder`, `checkpoints/reranker`) and run:
+```bash
+python src/make_split.py && python src/predict.py --final_w 0.5
+```
 
 ## Baselines (results table)
 ```bash
