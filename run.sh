@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Full pipeline: reproduces the final Kaggle submission.
 set -e
 cd "$(dirname "$0")"
+FINAL_W=1.0
+
 pip install -q -r requirements.txt
 python src/make_split.py
-# TODO: retrieval / training / reranking steps
+python src/train_biencoder.py
+python src/train_reranker.py
+python src/predict.py --final_w "$FINAL_W"
