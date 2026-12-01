@@ -37,6 +37,8 @@ def set_seed(seed: int = 42) -> None:
         import torch
         torch.manual_seed(seed)
         torch.cuda.manual_seed_all(seed)
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
     except ImportError:
         pass
 
@@ -54,6 +56,13 @@ def save_json(obj, path: str) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False)
+
+
+def limit_data(catalog, splits, n):
+    splits = [s[:n] for s in splits]
+    keep = {t["item_id"] for s in splits for t in s if "item_id" in t}
+    rest = [c for c in catalog if c["item_id"] not in keep][:max(n * 10, 300)]
+    return [c for c in catalog if c["item_id"] in keep] + rest, splits
 
 
 def recall_at_k(preds: dict, gold: dict, k: int = 10) -> float:
