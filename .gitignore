@@ -1,0 +1,21 @@
+# data & large artifacts
+data/
+outputs/
+checkpoints/
+*.npy
+*.faiss
+*.pt
+*.bin
+*.safetensors
+hf/
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+# misc
+.env
+.claude/settings.local.json
+
+# course materials (not for public repo)
+docs/

@@ -1,0 +1,9 @@
+numpy
+pandas
+tqdm
+bm25s
+PyStemmer
+torch
+transformers
+sentence-transformers
+faiss-cpu
