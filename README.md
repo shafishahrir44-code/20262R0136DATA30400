@@ -3,9 +3,9 @@
 Given five reviews of one product, return the top-10 product IDs from a 50,000-item catalog (Recall@10).
 
 ## Final pipeline
-1. **Candidates**: fine-tuned bi-encoder (Contriever-MSMARCO, InfoNCE with BM25 hard negatives) + BM25, merged with reciprocal rank fusion (top-50).
-2. **Rerank**: cross-encoder (MiniLM-L6 MS MARCO) fine-tuned with a listwise softmax learning-to-rank loss.
-3. **Review matching**: test reviews are matched to the reviews of training products with the bi-encoder; final score = `softmax(reranker) + w * softmax(review similarity / tau)`.
+1. **Candidates**: fine-tuned bi-encoder (Contriever-MSMARCO, InfoNCE with BM25 hard negatives) + BM25, merged with reciprocal rank fusion (top-50). Dense scores are normalized over all test queries (dual softmax) to reduce hub items.
+2. **Rerank**: cross-encoder (MiniLM-L6 MS MARCO) fine-tuned with a listwise softmax learning-to-rank loss; its scores are also dual-normalized (strength 0.5) and combined with the dense score: `softmax(reranker) + softmax(dense / tau)`.
+3. **Review matching**: test reviews are matched to the reviews of training products with a review-to-review encoder (the bi-encoder further trained with InfoNCE to match two reviews of an instance to its other three, on train and test reviews); review similarities are normalized over all test queries (dual softmax) to reduce hub items; final score = rerank score + `w * softmax(review similarity / tau)`.
 
 ## Environment
 - Python 3.10+, one GPU (tested on NVIDIA L4 24GB, AWS SageMaker `conda_pytorch`)
@@ -32,11 +32,12 @@ Steps run by `run.sh`:
 | `src/make_split.py` | `data/split_train.json` (18,000), `data/split_valid.json` (2,000) |
 | `src/train_biencoder.py` | `checkpoints/biencoder` |
 | `src/train_reranker.py` | `checkpoints/reranker` |
-| `src/predict.py --final_w W` | `outputs/ft_dense.csv`, `outputs/rerank.csv`, `outputs/final_w*.csv`, `outputs/2024320364_final.csv` |
+| `src/train_review_encoder.py` | `checkpoints/review_encoder` |
+| `src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --ce_dual 0.5 --dense_w 1.0 --final_w W` | `outputs/ft_dense_d.csv`, `outputs/rerankrdce0.5v1.0.csv`, `outputs/review_onlyrdc.csv`, `outputs/finalrdce0.5v1.0_w*.csv`, `outputs/2024320364_final.csv` |
 
-Trained checkpoints: [checkpoints.zip](https://drive.google.com/file/d/1ESS17LszCcY-hTOtPADsPAdcpyeJJKbT/view?usp=sharing). To skip training, unzip it in the project root (creates `checkpoints/biencoder`, `checkpoints/reranker`) and run:
+Trained checkpoints: [checkpoints.zip](https://drive.google.com/file/d/1nza_xWEmqGB-mKWV9OM2JQSSsgBhmVcE/view?usp=sharing). To skip training, unzip it in the project root (creates `checkpoints/biencoder`, `checkpoints/reranker`, `checkpoints/review_encoder`) and run:
 ```bash
-python src/make_split.py && python src/predict.py --final_w 0.3
+python src/make_split.py && python src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --ce_dual 0.5 --dense_w 1.0 --final_w 0.7
 ```
 
 ## Baselines (results table)
@@ -46,6 +47,8 @@ python src/bm25.py --exclude_train --out outputs/bm25_excl.csv  # BM25, train it
 python src/bm25.py --add_reviews --out outputs/bm25_rev.csv     # BM25, train reviews appended
 python src/bm25_fusion.py --weights 0.05 0.1 0.2                # BM25 metadata + review index fusion
 python src/dense.py                                             # zero-shot dense (Contriever-MSMARCO)
+python src/predict.py                                           # fine-tuned dense, rerank, fusion with bi-encoder review matching
+python src/predict.py --exclude_train                           # same, train products only via review matching
 ```
 
 ## Notes

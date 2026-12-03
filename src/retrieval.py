@@ -23,10 +23,17 @@ def embed_queries(model, tok, queries):
 
 
 @torch.no_grad()
-def topk(q, d, k, chunk=4096):
+def topk(q, d, k, chunk=4096, bias=None):
     d = d.to(DEVICE)
-    s, i = zip(*[(q[j:j + chunk].to(DEVICE) @ d.T).topk(k, dim=1) for j in range(0, len(q), chunk)])
+    b = 0 if bias is None else bias.to(DEVICE)
+    s, i = zip(*[(q[j:j + chunk].to(DEVICE) @ d.T - b).topk(k, dim=1) for j in range(0, len(q), chunk)])
     return torch.cat(s).cpu(), torch.cat(i).cpu()
+
+
+@torch.no_grad()
+def col_lse(q, d, tau, chunk=4096):
+    d = d.to(DEVICE)
+    return torch.stack([torch.logsumexp(q[j:j + chunk].to(DEVICE) @ d.T / tau, 0) for j in range(0, len(q), chunk)]).logsumexp(0).cpu()
 
 
 class BM25:
@@ -51,10 +58,26 @@ def rrf(rank_lists, k, c=60):
     return out
 
 
-def candidates(model, tok, i_emb, bm25, queries, k):
+@torch.no_grad()
+def cand_scores(q, d, cands, bias=None, chunk=1024):
+    c = torch.tensor(cands)
+    d = d.to(DEVICE)
+    s = torch.cat([(q[j:j + chunk].to(DEVICE).unsqueeze(1) * d[c[j:j + chunk].to(DEVICE)]).sum(-1).cpu() for j in range(0, len(q), chunk)])
+    return s if bias is None else s - bias[c]
+
+
+def dual_scores(s, cands, n, lam):
+    c = torch.tensor(cands).flatten()
+    m = s.max()
+    lse = torch.zeros(n).index_add_(0, c, (s - m).exp().flatten()).clamp_min(1e-30).log() + m
+    return s - lam * lse[c].view_as(s)
+
+
+def candidates(model, tok, i_emb, bm25, queries, k, tau=0.0):
     q = embed_queries(model, tok, queries)
-    dense = topk(q, i_emb, 100)[1].tolist()
-    return q, dense, rrf([dense, bm25.topk(queries, 100)], k)
+    m = max(100, k)
+    dense = topk(q, i_emb, m, bias=tau * col_lse(q, i_emb, tau) if tau else None)[1].tolist()
+    return q, [r[:100] for r in dense], rrf([dense, bm25.topk(queries, m)], k)
 
 
 @torch.no_grad()
