@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")"
-FINAL_W=0.5
+FINAL_W=0.3
 
 pip install -q -r requirements.txt
 python src/make_split.py
