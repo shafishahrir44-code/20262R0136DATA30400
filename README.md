@@ -3,8 +3,8 @@
 Given five reviews of one product, return the top-10 product IDs from a 50,000-item catalog (Recall@10).
 
 ## Final pipeline
-1. **Candidates**: fine-tuned bi-encoder (Contriever-MSMARCO, InfoNCE with BM25 hard negatives) + BM25, merged with reciprocal rank fusion (top-50). Dense scores are normalized over all test queries (dual softmax) to reduce hub items.
-2. **Rerank**: cross-encoder (MiniLM-L6 MS MARCO) fine-tuned with a listwise softmax learning-to-rank loss; its scores are also dual-normalized (strength 0.5) and combined with the dense score: `softmax(reranker) + softmax(dense / tau)`.
+1. **Candidates**: fine-tuned bi-encoder (Contriever-MSMARCO, InfoNCE with BM25 hard negatives) + BM25, merged with reciprocal rank fusion (top-100). Dense scores are normalized over all test queries (dual softmax) to reduce hub items.
+2. **Rerank**: cross-encoder (MiniLM-L6 MS MARCO) fine-tuned with a listwise softmax learning-to-rank loss; its scores are also dual-normalized (strength 0.25) and combined with the dense score: `softmax(reranker) + 1.5 * softmax(dense / tau)`.
 3. **Review matching**: test reviews are matched to the reviews of training products with a review-to-review encoder (the bi-encoder further trained with InfoNCE to match two reviews of an instance to its other three, on train and test reviews); review similarities are normalized over all test queries (dual softmax) to reduce hub items; final score = rerank score + `w * softmax(review similarity / tau)`.
 
 ## Environment
@@ -33,11 +33,11 @@ Steps run by `run.sh`:
 | `src/train_biencoder.py` | `checkpoints/biencoder` |
 | `src/train_reranker.py` | `checkpoints/reranker` |
 | `src/train_review_encoder.py` | `checkpoints/review_encoder` |
-| `src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --ce_dual 0.5 --dense_w 1.0 --final_w W` | `outputs/ft_dense_d.csv`, `outputs/rerankrdce0.5v1.0.csv`, `outputs/review_onlyrdc.csv`, `outputs/finalrdce0.5v1.0_w*.csv`, `outputs/2024320364_final.csv` |
+| `src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --n_cand 100 --ce_dual 0.25 --dense_w 1.5 --final_w W` | `outputs/ft_dense_d.csv`, `outputs/rerankrdce0.25v1.5.csv`, `outputs/review_onlyrdc.csv`, `outputs/finalrdce0.25v1.5_w*.csv`, `outputs/2024320364_final.csv` |
 
 Trained checkpoints: [checkpoints.zip](https://drive.google.com/file/d/1nza_xWEmqGB-mKWV9OM2JQSSsgBhmVcE/view?usp=sharing). To skip training, unzip it in the project root (creates `checkpoints/biencoder`, `checkpoints/reranker`, `checkpoints/review_encoder`) and run:
 ```bash
-python src/make_split.py && python src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --ce_dual 0.5 --dense_w 1.0 --final_w 0.7
+python src/make_split.py && python src/predict.py --rev_encoder checkpoints/review_encoder --dual --dual_cand --n_cand 100 --ce_dual 0.25 --dense_w 1.5 --final_w 0.5
 ```
 
 ## Baselines (results table)
